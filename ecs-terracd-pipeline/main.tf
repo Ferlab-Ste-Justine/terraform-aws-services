@@ -83,6 +83,15 @@ locals {
       }, {
       name  = "SSM_ENTRYPOINT_PATH"
       value = "/terracd-pipeline/${var.name}/terracd-entrypoint"
+      }, {
+      name  = "HOME"
+      value = "/tmp"
+      }, {
+      name  = "TF_CLI_CONFIG_FILE"
+      value = "/root/.terraformrc"
+      }, {
+      name  = "CHECKPOINT_DISABLE"
+      value = "1"
       }], try(var.task.git_auth.http, null) != null ? [{
       name  = "GIT_HTTP_USERNAME"
       value = var.task.git_auth.http.username
@@ -107,6 +116,14 @@ locals {
 
     secrets = local.secrets
 
+    readonlyRootFilesystem = true
+    workingDirectory       = "/opt"
+    mountPoints = [
+      { sourceVolume = "terracd-opt", containerPath = "/opt", readOnly = false },
+      { sourceVolume = "terracd-etc", containerPath = "/etc/terracd", readOnly = false },
+      { sourceVolume = "terracd-tmp", containerPath = "/tmp", readOnly = false },
+    ]
+
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -130,6 +147,11 @@ locals {
       "--log-failed-requests",
     ]
     environment = [{ name = "AWS_SDK_LOAD_CONFIG", value = "true" }]
+
+    readonlyRootFilesystem = true
+    mountPoints = [
+      { sourceVolume = "sigv4-tmp", containerPath = "/tmp", readOnly = false },
+    ]
 
     logConfiguration = {
       logDriver = "awslogs"
@@ -167,6 +189,13 @@ resource "aws_ecs_task_definition" "pipeline_task" {
   execution_role_arn       = var.task.execution_role_arn
 
   container_definitions = jsonencode(local.containers_with_metrics)
+
+  dynamic "volume" {
+    for_each = concat(["terracd-opt", "terracd-etc", "terracd-tmp"], var.task.metrics_enabled ? ["sigv4-tmp"] : [])
+    content {
+      name = volume.value
+    }
+  }
 
   tags = var.tags
 }
