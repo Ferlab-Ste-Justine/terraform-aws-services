@@ -117,6 +117,7 @@ locals {
     secrets = local.secrets
 
     readonlyRootFilesystem = true
+    workingDirectory       = "/opt"
     mountPoints = [
       { sourceVolume = "terracd-opt", containerPath = "/opt", readOnly = false },
       { sourceVolume = "terracd-etc", containerPath = "/etc/terracd", readOnly = false },
